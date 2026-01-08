@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -149,12 +150,23 @@ func generateBasesBuildCommand(buildargs map[string]string, dockerfile string, l
 	// Start the command (use environment variable for name)
 	command := "docker build -f " + dockerfile
 
-	// Add each buildarg and labels
-	for key, value := range buildargs {
-		command += " --build-arg " + key + "=" + value
+	// Add each buildarg and labels (sorted for deterministic output)
+	argKeys := make([]string, 0, len(buildargs))
+	for key := range buildargs {
+		argKeys = append(argKeys, key)
 	}
-	for key, value := range labels {
-		command += " --label " + key + "=" + value
+	sort.Strings(argKeys)
+	for _, key := range argKeys {
+		command += " --build-arg " + key + "=" + buildargs[key]
+	}
+
+	labelKeys := make([]string, 0, len(labels))
+	for key := range labels {
+		labelKeys = append(labelKeys, key)
+	}
+	sort.Strings(labelKeys)
+	for _, key := range labelKeys {
+		command += " --label " + key + "=" + labels[key]
 	}
 	return command
 }

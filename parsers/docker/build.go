@@ -316,7 +316,15 @@ func GetBuildMatrix(conf config.Conf, namingLookup *map[string][]ContainerNamer,
 		}
 	}
 
-	for key, buildarg := range conf.DockerBuild.BuildArgs {
+	// Sort BuildArgs keys to ensure deterministic ordering
+	buildArgKeys := make([]string, 0, len(conf.DockerBuild.BuildArgs))
+	for key := range conf.DockerBuild.BuildArgs {
+		buildArgKeys = append(buildArgKeys, key)
+	}
+	sort.Strings(buildArgKeys)
+
+	for _, key := range buildArgKeys {
+		buildarg := conf.DockerBuild.BuildArgs[key]
 
 		// Skip those that aren't in matrix, if matrix predefined
 		if len(allowKeys) > 0 && !utils.IncludesString(key, allowKeys) {
@@ -397,8 +405,15 @@ func getBuildArgsHashes(mapping *map[string][]string) map[string]bool {
 		listing = append(listing, map[string]string{})
 	}
 
+	// Sort keys to ensure deterministic hash generation
+	mappingKeys := make([]string, 0, len(*mapping))
+	for key := range *mapping {
+		mappingKeys = append(mappingKeys, key)
+	}
+	sort.Strings(mappingKeys)
+
 	for i := 0; i < valuesLength; i++ {
-		for key := range *mapping {
+		for _, key := range mappingKeys {
 			listing[i][key] = (*mapping)[key][i]
 		}
 	}
@@ -447,7 +462,16 @@ func NewBuildMatrix(matrixArgs map[string][]string) []map[string]string {
 
 	// Now go through the min length of each
 	count := 1
-	for key, values := range matrixArgs {
+
+	// Sort keys to ensure deterministic matrix generation
+	matrixKeys := make([]string, 0, len(matrixArgs))
+	for key := range matrixArgs {
+		matrixKeys = append(matrixKeys, key)
+	}
+	sort.Strings(matrixKeys)
+
+	for _, key := range matrixKeys {
+		values := matrixArgs[key]
 
 		// If we are in the first loop, create the original list of results
 		if count == 1 {
@@ -529,12 +553,23 @@ func generateBuildCommand(buildargs map[string]string, dockerfile string, labels
 	// Start the command (use environment variable for name)
 	command := "docker build -f " + filename
 
-	// Add each buildarg and labels
-	for key, value := range buildargs {
-		command += " --build-arg " + key + "=" + value
+	// Add each buildarg and labels (sorted for deterministic output)
+	argKeys := make([]string, 0, len(buildargs))
+	for key := range buildargs {
+		argKeys = append(argKeys, key)
 	}
-	for key, value := range labels {
-		command += " --label " + key + "=" + value
+	sort.Strings(argKeys)
+	for _, key := range argKeys {
+		command += " --build-arg " + key + "=" + buildargs[key]
+	}
+
+	labelKeys := make([]string, 0, len(labels))
+	for key := range labels {
+		labelKeys = append(labelKeys, key)
+	}
+	sort.Strings(labelKeys)
+	for _, key := range labelKeys {
+		command += " --label " + key + "=" + labels[key]
 	}
 	return command
 }
@@ -548,9 +583,14 @@ func generateBuildDescription(buildargs map[string]string, dockerfile string) st
 	// Start the command (use environment variable for name)
 	description := dirname
 
-	// Add each buildarg
-	for key, value := range buildargs {
-		description += " " + key + ":" + value
+	// Add each buildarg (sorted for consistent descriptions)
+	argKeys := make([]string, 0, len(buildargs))
+	for key := range buildargs {
+		argKeys = append(argKeys, key)
+	}
+	sort.Strings(argKeys)
+	for _, key := range argKeys {
+		description += " " + key + ":" + buildargs[key]
 	}
 	return description
 }
